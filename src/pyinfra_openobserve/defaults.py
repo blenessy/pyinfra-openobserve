@@ -18,7 +18,7 @@ DEFAULTS = {
     "o2_agent_shell": "/bin/sh",
     "o2_agent_home": "/opt/openobserve-agent",
     # OpenObserve Server defaults
-    "o2_server_version": "1.1.2",
+    "o2_server_version": "1.2.0",
     # NOTE: "opensource" is the AGPL build; "enterprise" is the Enterprise build (free up to 50 GB/day ingestion)
     "o2_server_edition": "opensource",
     "o2_server_download_base_url": "https://downloads.openobserve.ai/releases",
@@ -26,21 +26,20 @@ DEFAULTS = {
     "o2_server_sha256sums": {
         "opensource": {
             "linux": {
-                "amd64": "225883447a9e3c75cb52d5a64ece8618cf0d8f3d2eb0b424eebb2e51b0126faa",
-                "arm64": "4d00e03155594dba473202fdca4f2b8c3b549138f9bab4ff0f6894feda4b7354",
+                "amd64": "8a86819ec6969bcc98080e05286ef364b4f650df1dc3f45ade645a6a41c77e0d",
+                "arm64": "f5f4b49eb76f0f7b2243e947d27af4c1f0c07127363bbb77f7409c089269ab55",
             },
             "darwin": {
-                "amd64": "196861f7beadb533be782f2d98e5458a9a8c383e802f0d108115eddb296cc2f4",
-                "arm64": "7914ece4258747ec569504f80f370292f2706112defeb555e6c4e731fd518e45",
+                "arm64": "be508411b50430e237ade7bc7ace6628dc9b6b0f73ea03d49a5eae696a3f21d1",
             },
         },
         "enterprise": {
             "linux": {
-                "amd64": "7d1e3d838a3361e404f0cac518c52deeed3451828fcf702710bffe8b21904634",
-                "arm64": "8e2d8c1342f68847a12917c69cea577a08a69c70c2b825511798ca5bc630bebb",
+                "amd64": "400d7d6d50a66f18c02fb7c9df706f3479e229bf312853160f9381b4a53c9437",
+                "arm64": "6c048e949be867adea16a62842cd78346d5eea493120fcfa0b7a7117078bc3b4",
             },
             "darwin": {
-                "arm64": "2ffe3f374def1c94f4244d29490c71527908a6404f7e37683a91a83854f5968c",
+                "arm64": "8a723f5137d921923f7afae44a78fcad791f0691bed386d6bb562b6c282920cd",
             },
         },
     },
