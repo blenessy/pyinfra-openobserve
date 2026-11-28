@@ -51,4 +51,5 @@ DEFAULTS = {
     # NOTE: binding to all interfaces is intentional for a network server
     "o2_server_bind_addr": "0.0.0.0",  # noqa: S104
     "o2_server_http_port": 5080,
+    "o2_server_telemetry": "true",
 }

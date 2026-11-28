@@ -98,8 +98,8 @@ def install_openobserve_server() -> None:
 
     expected_sha256 = (
         host.data.o2_server_sha256sums.get(host.data.o2_server_edition, {})
-        .get(host.data.o2_server_os, {})
-        .get(host.data.o2_server_arch)
+            .get(host.data.o2_server_os, {})
+            .get(host.data.o2_server_arch)
     )
     if expected_sha256:
         actual_sha256 = host.get_fact(
@@ -166,6 +166,7 @@ def configure_openobserve_server(
         o2_server_data_dir=host.data.o2_server_data_dir,
         o2_server_bind_addr=host.data.o2_server_bind_addr,
         o2_server_http_port=host.data.o2_server_http_port,
+        o2_server_telemetry=host.data.o2_server_telemetry,
         host_data=host.data,  # allow the template to reference host data
         mode="0640",
         user=host.data.o2_server_user,
