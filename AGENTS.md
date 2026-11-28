@@ -47,11 +47,12 @@ Before submitting changes, run:
 uv run ruff check
 uv run ruff format
 uv run ty check
+uv run python -m unittest discover -s tests
 ```
 
 Ruff is configured with a 120-character line length and `select = ["ALL"]`, with targeted ignores documented inline in `pyproject.toml` (e.g. `PTH` is intentionally ignored because the codebase deliberately uses `os.path`). Prefer fixing the underlying issue rather than adding a new ignore. The `example/` directory is excluded from Ruff.
 
-There is no test suite in the repository. If adding behavior, add focused tests under a `tests/` directory and document how to run them.
+Tests live under `tests/` and use the standard-library `unittest` runner, so no additional test dependency is required.
 
 ## Coding conventions
 
@@ -122,8 +123,9 @@ Before finishing:
 
 1. Run `uv run ruff check` and `uv run ruff format`.
 2. Run `uv run ty check`.
-3. Add or update tests for behavioral changes when practical.
-4. Review the diff for accidental secrets, real credentials, or committed `inventory.py` files.
-5. If defaults (versions, SHA256 sums, user/home) changed, verify they match an upstream `otelcol-contrib` release and update both `defaults.py` and `README.md`.
-6. Update relevant documentation.
-7. Report any checks that could not be run and why.
+3. Run `uv run python -m unittest discover -s tests`.
+4. Add or update tests for behavioral changes when practical.
+5. Review the diff for accidental secrets, real credentials, or committed `inventory.py` files.
+6. If defaults (versions, SHA256 sums, user/home) changed, verify they match an upstream `otelcol-contrib` release and update both `defaults.py` and `README.md`.
+7. Update relevant documentation.
+8. Report any checks that could not be run and why.

@@ -1,5 +1,6 @@
 """Contains low-level OpenObserve Server deploy functions."""
 
+import io
 import os
 
 from pyinfra import host
@@ -98,8 +99,8 @@ def install_openobserve_server() -> None:
 
     expected_sha256 = (
         host.data.o2_server_sha256sums.get(host.data.o2_server_edition, {})
-            .get(host.data.o2_server_os, {})
-            .get(host.data.o2_server_arch)
+        .get(host.data.o2_server_os, {})
+        .get(host.data.o2_server_arch)
     )
     if expected_sha256:
         actual_sha256 = host.get_fact(
@@ -148,13 +149,81 @@ def install_openobserve_server() -> None:
     )
 
 
+def _tls_source(value: str | bytes | os.PathLike[str]) -> str | io.StringIO | io.BytesIO:
+    """Return a ``files.put`` source for TLS contents or a local file path."""
+    if isinstance(value, os.PathLike):
+        return os.fspath(value)
+    if isinstance(value, bytes):
+        return io.BytesIO(value)
+    # Multi-line strings and PEM blocks are treated as inline contents; anything
+    # else is a path to a local file. This lets callers pass PEM data directly.
+    if "-----BEGIN" in value or "\n" in value:
+        return io.StringIO(value)
+    return value
+
+
 @deploy("Configure OpenObserve Server", data_defaults=DEFAULTS)
-def configure_openobserve_server(
+def configure_openobserve_server(  # noqa: PLR0913
     root_user_email: str,
     root_user_password: str,
     primary_templates_path: str | None = None,
+    *,
+    tls_certificate: str | bytes | os.PathLike[str] | None = None,
+    tls_private_key: str | bytes | os.PathLike[str] | None = None,
+    tls_min_version: str | None = None,
 ) -> None:
-    """Configure the OpenObserve Server on the host."""
+    """
+    Configure the OpenObserve Server on the host.
+
+    Pass ``tls_certificate`` and ``tls_private_key`` to serve the HTTP API over
+    HTTPS. Each value may be a local file path, PEM contents as a string, or PEM
+    contents as bytes. Both must be provided together.
+    """
+    if bool(tls_certificate) != bool(tls_private_key):
+        raise_deploy_error("tls_certificate and tls_private_key must be provided together to enable TLS")
+
+    tls_enabled = bool(tls_certificate) and bool(tls_private_key)
+    if tls_min_version and not tls_enabled:
+        raise_deploy_error("tls_min_version requires tls_certificate and tls_private_key")
+    if tls_min_version and tls_min_version not in {"1.2", "1.3"}:
+        raise_deploy_error(f"tls_min_version must be '1.2' or '1.3', got {tls_min_version!r}")
+
+    changed_ops = []
+    tls_dir = os.path.join(host.data.o2_server_home, "etc", "tls")
+    tls_cert_path = os.path.join(tls_dir, "server.crt")
+    tls_key_path = os.path.join(tls_dir, "server.key")
+
+    if tls_enabled:
+        files.directory(
+            name=f"Ensure that {tls_dir} exists",
+            path=tls_dir,
+            mode="0750",
+            user=host.data.o2_server_user,
+            group=host.data.o2_server_group,
+        )
+
+        changed_ops.append(
+            files.put(
+                name="Upload the OpenObserve TLS certificate",
+                src=_tls_source(tls_certificate),
+                dest=tls_cert_path,
+                mode="0644",
+                user=host.data.o2_server_user,
+                group=host.data.o2_server_group,
+            ),
+        )
+
+        changed_ops.append(
+            files.put(
+                name="Upload the OpenObserve TLS private key",
+                src=_tls_source(tls_private_key),
+                dest=tls_key_path,
+                mode="0600",
+                user=host.data.o2_server_user,
+                group=host.data.o2_server_group,
+            ),
+        )
+
     env_file = os.path.join(host.data.o2_server_home, "etc", "openobserve.env")
 
     env_config = files.template(
@@ -167,11 +236,16 @@ def configure_openobserve_server(
         o2_server_bind_addr=host.data.o2_server_bind_addr,
         o2_server_http_port=host.data.o2_server_http_port,
         o2_server_telemetry=host.data.o2_server_telemetry,
+        o2_server_tls_enabled=tls_enabled,
+        o2_server_tls_cert_path=tls_cert_path,
+        o2_server_tls_key_path=tls_key_path,
+        o2_server_tls_min_version=tls_min_version,
         host_data=host.data,  # allow the template to reference host data
         mode="0640",
         user=host.data.o2_server_user,
         group=host.data.o2_server_group,
     )
+    changed_ops.extend([env_config])
 
     service_config = files.template(
         name="Upload openobserve.service",
@@ -183,6 +257,7 @@ def configure_openobserve_server(
         o2_server_env_file=env_file,
         host_data=host.data,  # allow the template to reference host data
     )
+    changed_ops.append(service_config)
 
     systemd.service(
         name="Ensure that openobserve service is running and enabled",
@@ -198,7 +273,7 @@ def configure_openobserve_server(
         enabled=True,
         daemon_reload=True,
         restarted=True,
-        _if=lambda: env_config.did_change() or service_config.did_change(),
+        _if=lambda: any(operation.did_change() for operation in changed_ops),
     )
 
     # TODO: wait for service to be running but dont use netstat

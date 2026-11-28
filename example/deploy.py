@@ -16,6 +16,10 @@ if host.data.get("o2_server_root_user_email"):
         root_user_email=host.data.o2_server_root_user_email,
         root_user_password=host.data.o2_server_root_user_password,
         primary_templates_path=primary_templates_path,
+        # Optional: serve the server over HTTPS instead of HTTP
+        tls_certificate=host.data.get("o2_server_tls_certificate"),
+        tls_private_key=host.data.get("o2_server_tls_private_key"),
+        tls_min_version=host.data.get("o2_server_tls_min_version"),
     )
 
 deploy_openobserve_agent(
