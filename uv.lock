@@ -642,6 +642,9 @@ wheels = [
 name = "pyinfra-openobserve"
 version = "0.1.0"
 source = { editable = "." }
+dependencies = [
+    { name = "cryptography" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -651,6 +654,7 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "cryptography", specifier = ">=42.0" }]
 
 [package.metadata.requires-dev]
 dev = [

@@ -50,6 +50,11 @@ The server deploy is opt-in: `deploy.py` only installs the OpenObserve Server wh
 
 Set the TLS keys in the host inventory. Each value can be a local file path, PEM contents as a string, or PEM bytes:
 
+The TLS certificate also enables TLS on the gRPC port (`5081` by default). The gRPC
+server name is read from the certificate's first DNS SAN (or common name); set
+`o2_server_tls_cert_domain` when the certificate has multiple names and gRPC clients use
+a different one:
+
 ```python
 my_servers = [
     (
@@ -63,6 +68,8 @@ my_servers = [
             "o2_server_tls_private_key": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n",
             # optional: "1.2" or "1.3"
             "o2_server_tls_min_version": "1.2",
+            # optional: expected TLS server name for gRPC
+            "o2_server_tls_cert_domain": "openobserve.example.com",
             # the agent must use https when TLS is enabled
             "o2_otel_url": "https://localhost:5080/api/default",
             "o2_username": "root@example.com",

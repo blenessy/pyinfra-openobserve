@@ -20,6 +20,8 @@ if host.data.get("o2_server_root_user_email"):
         tls_certificate=host.data.get("o2_server_tls_certificate"),
         tls_private_key=host.data.get("o2_server_tls_private_key"),
         tls_min_version=host.data.get("o2_server_tls_min_version"),
+        # Optional: the TLS server name used for gRPC (defaults to the certificate's DNS name)
+        tls_cert_domain=host.data.get("o2_server_tls_cert_domain"),
     )
 
 deploy_openobserve_agent(

@@ -3,6 +3,8 @@
 import io
 import os
 
+from cryptography import x509
+from cryptography.x509.oid import NameOID
 from pyinfra import host
 from pyinfra.api import deploy
 from pyinfra.facts.files import Sha256File
@@ -162,6 +164,40 @@ def _tls_source(value: str | bytes | os.PathLike[str]) -> str | io.StringIO | io
     return value
 
 
+def _tls_pem_bytes(value: str | bytes | os.PathLike[str]) -> bytes:
+    """Return the PEM contents of a TLS value (inline contents or a local file path)."""
+    source = _tls_source(value)
+    if isinstance(source, io.StringIO):
+        return source.getvalue().encode()
+    if isinstance(source, io.BytesIO):
+        return source.getvalue()
+    with open(source, "rb") as pem_file:
+        return pem_file.read()
+
+
+def _certificate_domain(certificate: str | bytes | os.PathLike[str]) -> str | None:
+    """Return the first DNS SAN (or common name) of a PEM certificate."""
+    try:
+        cert = x509.load_pem_x509_certificate(_tls_pem_bytes(certificate))
+    except ValueError:
+        return None
+
+    try:
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    except x509.ExtensionNotFound:
+        san = None
+    if san is not None:
+        dns_names = san.get_values_for_type(x509.DNSName)
+        if dns_names:
+            return dns_names[0]
+
+    common_names = cert.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
+    if common_names:
+        value = common_names[0].value
+        return value.decode() if isinstance(value, bytes) else value
+    return None
+
+
 @deploy("Configure OpenObserve Server", data_defaults=DEFAULTS)
 def configure_openobserve_server(  # noqa: PLR0913
     root_user_email: str,
@@ -171,13 +207,18 @@ def configure_openobserve_server(  # noqa: PLR0913
     tls_certificate: str | bytes | os.PathLike[str] | None = None,
     tls_private_key: str | bytes | os.PathLike[str] | None = None,
     tls_min_version: str | None = None,
+    tls_cert_domain: str | None = None,
 ) -> None:
     """
     Configure the OpenObserve Server on the host.
 
     Pass ``tls_certificate`` and ``tls_private_key`` to serve the HTTP API over
-    HTTPS. Each value may be a local file path, PEM contents as a string, or PEM
-    contents as bytes. Both must be provided together.
+    HTTPS and enable TLS on the gRPC port. Each value may be a local file path,
+    PEM contents as a string, or PEM contents as bytes. Both must be provided
+    together.
+
+    ``tls_cert_domain`` is the expected TLS server name for gRPC. It defaults to
+    the first DNS subject alternative name (or common name) of the certificate.
     """
     if bool(tls_certificate) != bool(tls_private_key):
         raise_deploy_error("tls_certificate and tls_private_key must be provided together to enable TLS")
@@ -187,6 +228,17 @@ def configure_openobserve_server(  # noqa: PLR0913
         raise_deploy_error("tls_min_version requires tls_certificate and tls_private_key")
     if tls_min_version and tls_min_version not in {"1.2", "1.3"}:
         raise_deploy_error(f"tls_min_version must be '1.2' or '1.3', got {tls_min_version!r}")
+    if tls_cert_domain and not tls_enabled:
+        raise_deploy_error("tls_cert_domain requires tls_certificate and tls_private_key")
+
+    grpc_tls_cert_domain = (tls_cert_domain or "").strip() or None
+    if tls_enabled and grpc_tls_cert_domain is None and tls_certificate is not None:
+        grpc_tls_cert_domain = _certificate_domain(tls_certificate)
+        if grpc_tls_cert_domain is None:
+            raise_deploy_error(
+                "Could not determine the gRPC TLS certificate domain from tls_certificate; "
+                "pass tls_cert_domain explicitly",
+            )
 
     changed_ops = []
     tls_dir = os.path.join(host.data.o2_server_home, "etc", "tls")
@@ -240,6 +292,7 @@ def configure_openobserve_server(  # noqa: PLR0913
         o2_server_tls_cert_path=tls_cert_path,
         o2_server_tls_key_path=tls_key_path,
         o2_server_tls_min_version=tls_min_version,
+        o2_server_grpc_tls_cert_domain=grpc_tls_cert_domain,
         host_data=host.data,  # allow the template to reference host data
         mode="0640",
         user=host.data.o2_server_user,
